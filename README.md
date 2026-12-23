@@ -32,13 +32,13 @@ Turn on **Skip ads in Reels** and One More scrolls past a sponsored reel within 
 
 ## Install
 
-1. Download `one-more-v1.3.apk` from the [latest release](https://github.com/ssgalib/one-more/releases/latest) and open it on an Android phone (8.0 or newer).
+1. Download `one-more-v1.4.apk` from the [latest release](https://github.com/ssgalib/one-more/releases/latest) and open it on an Android phone (8.0 or newer).
 2. Open **One More**, tap **Accessibility settings**, and turn on One More.
 
 > On Android 13 and newer, sideloaded apps can't use accessibility at first. Go to **App info → ⋮ → Allow restricted settings**, then try again.
 
 > **Blocked by Play Protect** ("This app can request access to sensitive data…")? In some countries Google blocks any app that uses accessibility when it's installed from a browser, chat app or file manager. One More uses accessibility only to see which reel is showing. To install it anyway, do one of these:
-> - From a computer: `adb install one-more-v1.3.apk`.
+> - From a computer: `adb install one-more-v1.4.apk`.
 > - On the phone: **Play Store → profile → Play Protect → ⚙ → turn off "Scan apps with Play Protect"**, install the APK, then turn scanning back on.
 
 ## How it works
