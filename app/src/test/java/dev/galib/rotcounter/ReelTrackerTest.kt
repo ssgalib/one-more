@@ -64,4 +64,15 @@ class ReelTrackerTest {
         assertEquals("18m", Stats.minutes(18 * 60_000L + 59_000))
         assertEquals("1h 05m", Stats.minutes(65 * 60_000L))
     }
+
+    @Test fun skippedAdCountsOnceAndNotAsAReel() {
+        val t = ReelTracker()
+        t.onReel(0, 0)
+        t.tick(500, isAd = true)
+        t.skipAd()
+        t.skipAd() // still on screen at the next tick
+        t.tick(3_000, isAd = true)
+        assertEquals(1, t.ads)
+        assertEquals(0, t.count)
+    }
 }

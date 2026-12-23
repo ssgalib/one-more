@@ -27,6 +27,11 @@ class ReelTracker(var count: Int = 0, var reelMs: Long = 0, var ads: Int = 0) {
         return false
     }
 
+    /** The current reel is an ad and was skipped for the user: count it now, as it won't reach [MIN_VIEW_MS]. */
+    fun skipAd() {
+        if (seen.add(current)) ads++
+    }
+
     /** Screen off or app hidden: stop the clock but remember what was seen. */
     fun pause() {
         lastTick = -1

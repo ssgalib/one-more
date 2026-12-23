@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">One More</string>
-    <string name="service_description">Counts the Instagram and Facebook Reels you watch today and the time spent, and shows it in a small bubble. If you turn on blocking, it also hides the Reels tab and closes reels. It only looks at what\'s on screen inside those two apps, and nothing leaves your phone.</string>
+    <string name="service_description">Counts the Instagram and Facebook Reels you watch today and the time spent, and shows it in a small bubble. If you turn on blocking, it also hides the Reels tab and closes reels. If you turn on ad skipping, it scrolls past sponsored reels. It only looks at what\'s on screen inside those two apps, and nothing leaves your phone.</string>
 </resources>

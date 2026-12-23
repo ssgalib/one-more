@@ -156,22 +156,11 @@ class MainActivity : Activity() {
         root.addView(worstRow, lp())
 
         for ((name, app) in listOf("INSTAGRAM" to ReelService.IG, "FACEBOOK" to ReelService.FB)) {
-            root.addView(Switch(this).apply {
-                text = "BLOCK REELS IN $name"
-                typeface = Fonts.mono(context)
-                letterSpacing = 0.08f
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTextColor(muted)
-                minHeight = px(48)
-                // the light theme's own switch colors vanish on the dark background
-                trackTintList = ColorStateList.valueOf(line)
-                thumbTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(getColor(R.color.accent), muted))
-                isChecked = Stats.blockReels(context, app)
-                setOnCheckedChangeListener { _, on -> Stats.setBlockReels(context, app, on) }
-            }, lp())
+            root.addView(toggle("BLOCK REELS IN $name", Stats.blockReels(this, app)) { Stats.setBlockReels(this, app, it) }, lp())
             root.addView(hairline(), lp(height = 1))
         }
+        root.addView(toggle("SKIP ADS IN REELS", Stats.skipAds(this)) { Stats.setSkipAds(this, it) }, lp())
+        root.addView(hairline(), lp(height = 1))
 
         root.addView(View(this), LinearLayout.LayoutParams(MATCH_PARENT, px(24), 1f)) // push setup to the bottom
 
@@ -292,6 +281,21 @@ class MainActivity : Activity() {
         setPadding(0, px(14), 0, px(14))
         addView(label, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(value)
+    }
+
+    private fun toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
+        text = label
+        typeface = Fonts.mono(context)
+        letterSpacing = 0.08f
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextColor(muted)
+        minHeight = px(48)
+        // the light theme's own switch colors vanish on the dark background
+        trackTintList = ColorStateList.valueOf(line)
+        thumbTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(getColor(R.color.accent), muted))
+        isChecked = on
+        setOnCheckedChangeListener { _, checked -> onChange(checked) }
     }
 
     private fun hairline() = View(this).apply { setBackgroundColor(line) }

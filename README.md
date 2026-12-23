@@ -26,6 +26,10 @@ Instagram and Facebook Reels, added together:
 
 Turn on **Block Reels in Instagram** or **Block Reels in Facebook** in the app to stop watching them there altogether. One More covers that app's Reels tab, and any reel that opens another way (a swipe, Search, a message) is closed within about a second. Nothing is counted in that app while blocking is on. It needs the accessibility service to stay on.
 
+## Skipping ads
+
+Turn on **Skip ads in Reels** and One More scrolls past a sponsored reel within about a second of it appearing. Skipped ads still show up in your ad count. It works in the Reels viewer only, not in the normal feed or Stories. Tested with real ads on Instagram; on Facebook it relies on the same "Ad" or "Sponsored" label, which has not been checked against a real ad yet.
+
 ## Install
 
 1. Download `one-more-v1.3.apk` from the [latest release](https://github.com/ssgalib/one-more/releases/latest) and open it on an Android phone (8.0 or newer).

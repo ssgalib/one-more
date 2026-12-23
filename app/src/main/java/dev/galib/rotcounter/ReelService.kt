@@ -96,6 +96,7 @@ class ReelService : AccessibilityService() {
                 if (BuildConfig.DEBUG) Log.d(TAG, "counted ad=$isAd reels=${tracker.count} ads=${tracker.ads}")
                 save()
             }
+            if (isAd && Stats.skipAds(this)) skipAd()
         } else {
             tracker.pause()
         }
@@ -157,6 +158,15 @@ class ReelService : AccessibilityService() {
         if (tab(app, root, HOME_TAB_ID, FB_HOME_TAB)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
+    }
+
+    /** Moves the Reels list on from an ad to the next reel. */
+    private fun skipAd() {
+        val root = rootInActiveWindow ?: return
+        val list = generateSequence(reelViewer(root.packageName.toString(), root)) { it.parent }.firstOrNull { it.isScrollable }
+        val ok = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        if (ok == true) tracker.skipAd()
+        if (BuildConfig.DEBUG) Log.d(TAG, "skipped ad ok=$ok list=${list?.className}")
     }
 
     /** Hides the app's Reels tab under a plain view that also swallows taps; null uncovers it. */

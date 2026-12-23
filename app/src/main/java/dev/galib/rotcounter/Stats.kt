@@ -54,6 +54,12 @@ object Stats {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("block:$app", on).apply()
     }
 
+    fun skipAds(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("skipAds", false)
+
+    fun setSkipAds(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("skipAds", on).apply()
+    }
+
     fun minutes(ms: Long): String {
         val m = ms / 60_000
         return if (m < 60) "${m}m" else "${m / 60}h ${"%02d".format(m % 60)}m"
