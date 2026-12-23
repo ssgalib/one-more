@@ -48,6 +48,12 @@ object Stats {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("bx", x).putInt("by", y).apply()
     }
 
+    fun blockReels(ctx: Context, app: String) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("block:$app", false)
+
+    fun setBlockReels(ctx: Context, app: String, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("block:$app", on).apply()
+    }
+
     fun minutes(ms: Long): String {
         val m = ms / 60_000
         return if (m < 60) "${m}m" else "${m / 60}h ${"%02d".format(m % 60)}m"

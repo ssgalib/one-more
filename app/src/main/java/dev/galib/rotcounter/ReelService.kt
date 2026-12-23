@@ -2,7 +2,9 @@ package dev.galib.rotcounter
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -29,6 +32,9 @@ class ReelService : AccessibilityService() {
     private lateinit var params: WindowManager.LayoutParams
     private var shown = false
     private var inReels = false
+    private lateinit var tabCover: View
+    private var coveredTab: Rect? = null
+    private var lastExit = 0L
     private var day = Stats.today()
     private var ticks = 0
     private var tracker = ReelTracker()
@@ -45,16 +51,22 @@ class ReelService : AccessibilityService() {
         power = getSystemService(PowerManager::class.java)
         tracker = Stats.load(this)
         bubble = makeBubble()
+        tabCover = View(this)
         handler.post(tick)
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         when (e.eventType) {
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                if (e.packageName == FB) {
+                    // comment lists scroll too; only the reel feed has a reel inside it
+                    if (inReels && e.fromIndex >= 0 && reelViewer(FB, e.source) != null) tracker.onReel(e.fromIndex, now())
+                    return
+                }
                 if (e.packageName != IG) return
                 val id = e.source?.viewIdResourceName ?: return
                 if (BuildConfig.DEBUG) Log.d(TAG, "scroll id=$id from=${e.fromIndex} to=${e.toIndex} n=${e.itemCount}")
-                if (REELS_ID_PART in id && e.fromIndex >= 0) tracker.onReel(e.fromIndex, now())
+                if (REELS_ID_PART in id && e.fromIndex >= 0 && !Stats.blockReels(this, IG)) tracker.onReel(e.fromIndex, now())
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> refreshWindow()
@@ -67,6 +79,7 @@ class ReelService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         save()
         if (shown) wm.removeView(bubble)
+        if (coveredTab != null) wm.removeView(tabCover)
         super.onDestroy()
     }
 
@@ -90,14 +103,18 @@ class ReelService : AccessibilityService() {
         if (shown) updateBubble()
     }
 
-    /** Shows the bubble only while Instagram is the active window, and tracks whether the Reels pager is on screen. */
+    /** Shows the bubble only while Instagram or Facebook is the active window, tracks whether the Reels viewer is on screen, and blocks Reels if asked to. */
     private fun refreshWindow() {
         val root = rootInActiveWindow
-        val inIg = root?.packageName == IG
-        val reelsNow = inIg && root!!.findAccessibilityNodeInfosByViewId(REELS_ID).isNotEmpty()
+        val app = root?.packageName?.toString().takeIf { it == IG || it == FB }
+        val blocking = app != null && Stats.blockReels(this, app)
+        val viewerOpen = app != null && reelViewer(app, root) != null
+        if (blocking && viewerOpen) exitReels(app!!, root)
+        coverTab(app, if (blocking) tab(app!!, root, REELS_TAB_ID, FB_REELS_TAB) else null)
+        val reelsNow = viewerOpen && !blocking
         if (inReels && !reelsNow) tracker.leave()
         inReels = reelsNow
-        if (inIg && !shown) {
+        if (app != null && !shown) {
             updateBubble()
             if (params.x == CENTER) {
                 bubble.measure(0, 0)
@@ -105,26 +122,69 @@ class ReelService : AccessibilityService() {
             }
             wm.addView(bubble, params)
             shown = true
-        } else if (!inIg && shown) {
+        } else if (app == null && shown) {
             wm.removeView(bubble)
             shown = false
         }
     }
 
-    private fun save() = Stats.save(this, day, tracker)
+    // Both apps can keep a closed screen around, hidden, so only visible nodes count.
+    private fun visibleNode(root: AccessibilityNodeInfo?, id: String) =
+        root?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull { it.isVisibleToUser }
 
-    /** Instagram marks a sponsored reel with a small node whose whole text is "Ad" (or "Sponsored"); captions never match exactly. */
-    private fun isAdOnScreen(): Boolean {
-        // Walk the tree ourselves: findAccessibilityNodeInfosByText misses Instagram's custom-drawn label.
-        val stack = ArrayDeque(listOfNotNull(rootInActiveWindow))
+    /** Walks the tree itself: findAccessibilityNodeInfosByText misses custom-drawn labels. */
+    private fun visibleNode(root: AccessibilityNodeInfo?, match: (String) -> Boolean): AccessibilityNodeInfo? {
+        val stack = ArrayDeque(listOfNotNull(root))
         while (stack.isNotEmpty()) {
             val n = stack.removeLast()
             val label = n.text?.toString() ?: n.contentDescription?.toString()
-            if (label in AD_LABELS && n.isVisibleToUser) return true
+            if (label != null && match(label) && n.isVisibleToUser) return n
             for (i in 0 until n.childCount) n.getChild(i)?.let(stack::addLast)
         }
-        return false
+        return null
     }
+
+    private fun reelViewer(app: String, root: AccessibilityNodeInfo?) =
+        if (app == IG) visibleNode(root, REELS_ID) else visibleNode(root) { FB_REEL.matches(it) }
+
+    private fun tab(app: String, root: AccessibilityNodeInfo?, igId: String, fbLabel: String) =
+        if (app == IG) visibleNode(root, igId) else visibleNode(root) { it.startsWith(fbLabel) }
+
+    /** Goes to the app's home tab, or back when the reel was opened from somewhere without a tab bar (a message, a profile). */
+    private fun exitReels(app: String, root: AccessibilityNodeInfo?) {
+        if (now() - lastExit < EXIT_GAP_MS) return // a second "back" during the animation would leave the screen behind it too
+        lastExit = now()
+        if (tab(app, root, HOME_TAB_ID, FB_HOME_TAB)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+    }
+
+    /** Hides the app's Reels tab under a plain view that also swallows taps; null uncovers it. */
+    private fun coverTab(app: String?, tab: AccessibilityNodeInfo?) {
+        val bounds = tab?.let { Rect().apply(it::getBoundsInScreen) }
+        if (bounds == coveredTab) return
+        if (bounds == null) {
+            wm.removeView(tabCover)
+        } else {
+            val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            // shortcut: assumes the app follows the system theme; read the bar's color from a screenshot if it's set separately
+            tabCover.setBackgroundColor(if (!night) BAR_LIGHT else if (app == IG) IG_BAR_DARK else FB_BAR_DARK)
+            val p = WindowManager.LayoutParams(
+                bounds.width(), bounds.height(), bounds.left, bounds.top,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.OPAQUE,
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+            if (coveredTab == null) wm.addView(tabCover, p) else wm.updateViewLayout(tabCover, p)
+        }
+        coveredTab = bounds
+    }
+
+    private fun save() = Stats.save(this, day, tracker)
+
+    /** A sponsored reel has a small node whose whole text is "Ad" (or "Sponsored"); captions never match exactly. */
+    private fun isAdOnScreen() = visibleNode(rootInActiveWindow) { it in AD_LABELS } != null
 
     private fun updateBubble() {
         bubbleCount.text = tracker.count.toString()
@@ -209,6 +269,18 @@ class ReelService : AccessibilityService() {
         // shortcut: Instagram's view IDs aren't a public API and can change in any Instagram update; re-check with `adb shell uiautomator dump` if counting stops.
         const val REELS_ID = "$IG:id/clips_viewer_view_pager"
         const val REELS_ID_PART = "clips_viewer"
+        const val REELS_TAB_ID = "$IG:id/clips_tab"
+        const val HOME_TAB_ID = "$IG:id/feed_tab"
+        private const val IG_BAR_DARK = 0xFF0D1014.toInt()
+        private const val BAR_LIGHT = 0xFFFFFFFF.toInt()
+        private const val EXIT_GAP_MS = 1_000L
+
+        // shortcut: Facebook strips its view IDs, so these are its English screen-reader labels; add translations to support other app languages.
+        const val FB = "com.facebook.katana"
+        private val FB_REEL = Regex("Reels?( tab)? details")
+        private const val FB_REELS_TAB = "Reels, tab "
+        private const val FB_HOME_TAB = "Home, tab "
+        private const val FB_BAR_DARK = 0xFF252728.toInt()
         val AD_LABELS = setOf("Ad", "Sponsored")
         private const val CENTER = Int.MIN_VALUE // placeholder x until the pill is measured
     }

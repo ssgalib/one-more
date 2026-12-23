@@ -3,6 +3,7 @@ package dev.galib.rotcounter
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -15,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -152,6 +154,24 @@ class MainActivity : Activity() {
             addView(hairline(), lp(height = 1))
         }
         root.addView(worstRow, lp())
+
+        for ((name, app) in listOf("INSTAGRAM" to ReelService.IG, "FACEBOOK" to ReelService.FB)) {
+            root.addView(Switch(this).apply {
+                text = "BLOCK REELS IN $name"
+                typeface = Fonts.mono(context)
+                letterSpacing = 0.08f
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(muted)
+                minHeight = px(48)
+                // the light theme's own switch colors vanish on the dark background
+                trackTintList = ColorStateList.valueOf(line)
+                thumbTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(getColor(R.color.accent), muted))
+                isChecked = Stats.blockReels(context, app)
+                setOnCheckedChangeListener { _, on -> Stats.setBlockReels(context, app, on) }
+            }, lp())
+            root.addView(hairline(), lp(height = 1))
+        }
 
         root.addView(View(this), LinearLayout.LayoutParams(MATCH_PARENT, px(24), 1f)) // push setup to the bottom
 
